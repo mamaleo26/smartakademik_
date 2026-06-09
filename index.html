@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My Smart Campus</title>
+    <!-- PWA Requirements -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    
+    <!-- Bootstrap 5 & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-blue: #3b82f6;
+            --accent-purple: #a855f7;
+            --text-main: #f8fafc;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            margin: 0;
+            padding-bottom: 80px;
+            overflow-x: hidden;
+            background-attachment: fixed;
+        }
+
+        /* Glassmorphism System */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Splash Screen & Login */
+        .splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0f172a; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        
+        #loginPage {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-gradient); z-index: 9990;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* SPA System */
+        .spa-page { display: none; animation: fadeIn 0.4s ease-out forwards; }
+        .spa-page.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header & Bottom Nav */
+        .app-header {
+            position: sticky; top: 0; z-index: 1000;
+            background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--glass-border); padding: 15px 20px;
+        }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; height: 70px;
+            background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px);
+            border-top: 1px solid var(--glass-border); z-index: 1050;
+            display: flex; justify-content: space-around; align-items: center;
+        }
+
+        .nav-item {
+            color: #64748b; text-decoration: none; font-size: 10px;
+            display: flex; flex-direction: column; align-items: center;
+            cursor: pointer; width: 20%; transition: all 0.2s ease;
+        }
+        .nav-item i { font-size: 22px; margin-bottom: 2px; transition: transform 0.2s ease; }
+        .nav-item.active { color: var(--accent-blue); font-weight: 600; }
+        .nav-item.active i { transform: translateY(-4px); color: var(--accent-blue); }
+
+        /* UI Elements */
+        .day-filters { display: flex; overflow-x: auto; gap: 10px; scrollbar-width: none; }
+        .day-filters::-webkit-scrollbar { display: none; }
+        .day-pill {
+            white-space: nowrap; padding: 6px 16px; border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-border);
+            font-size: 13px; cursor: pointer; color: #94a3b8;
+        }
+        .day-pill.active { background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); color: white; border-color: transparent; }
+        
+        .skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%; animation: loading-skeleton 1.5s infinite; border-radius: 12px;
+        }
+        @keyframes loading-skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* Custom utilities */
+        .text-xs { font-size: 0.75rem; }
+        .text-xxs { font-size: 0.65rem; }
+    </style>
+</head>
+<body>
+
+    <!-- Toast Notification -->
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 10000">
+        <div id="systemToast" class="toast align-items-center text-white bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body small" id="toastMsg">Notification</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Splash Screen -->
+    <div class="splash-screen" id="splashScreen">
+        <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+        <h2 class="fw-bold tracking-wide text-white">SMART CAMPUS</h2>
+        <p class="text-muted small">Memuat ekosistem...</p>
+    </div>
+
+    <!-- Login Page -->
+    <div id="loginPage">
+        <div class="glass-card p-4 mx-3 w-100" style="max-width: 400px;">
+            <div class="text-center mb-4">
+                <i class="bi bi-shield-lock-fill text-primary display-4"></i>
+                <h3 class="fw-bold mt-2">Gate Access</h3>
+                <p class="text-muted small">Login untuk masuk ke Smart Campus</p>
+            </div>
+            <form id="authForm">
+                <div class="mb-3">
+                    <label class="form-label small text-muted">Role</label>
+                    <select class="form-select bg-dark text-white border-secondary" id="loginRole">
+                        <option>Mahasiswa</option>
+                        <option>Dosen</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-muted">Email</label>
+                    <input type="email" id="loginEmail" class="form-control bg-dark text-white border-secondary" value="mahasiswa@kampus.id" required>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label small text-muted">Password</label>
+                    <input type="password" id="loginPassword" class="form-control bg-dark text-white border-secondary" value="123456" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2 rounded-3 fw-bold">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App Shell -->
+    <div id="appShell" class="d-none">
+        
+        <!-- Header -->
+        <header class="app-header d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="mb-0 fw-bold" id="headerTitle">Dashboard</h5>
+                <small class="text-info text-xs" id="userIdentifier"><i class="bi bi-person"></i> Mahasiswa</small>
+            </div>
+            <div class="rounded-circle overflow-hidden border border-primary shadow" style="width: 40px; height: 40px;">
+                <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80" alt="Profile" class="w-100 h-100 object-fit-cover">
+            </div>
+        </header>
+
+        <main class="container px-3 pt-3">
+            
+            <!-- PAGE: HOME -->
+            <section id="page-home" class="spa-page active">
+                <div class="glass-card p-4 mb-3" style="background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(168,85,247,0.2));">
+                    <p class="mb-0 small text-uppercase opacity-75">Selamat Datang,</p>
+                    <h4 class="fw-bold mb-1" id="welcomeName">Developer</h4>
+                    <span class="badge bg-success mt-2"><i class="bi bi-check-circle"></i> Sistem PWA Aktif</span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <div class="glass-card p-3 text-center h-100">
+                            <i class="bi bi-cloud-sun text-warning display-5 mb-2"></i>
+                            <h6 class="fw-bold mb-0">28°C Cerah</h6>
+                            <small class="text-muted text-xs">Cuaca Lokal</small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="glass-card p-3 text-center h-100">
+                            <i class="bi bi-rocket-takeoff text-info display-5 mb-2"></i>
+                            <h6 class="fw-bold mb-0 text-info" id="homeTaskCount">0 Misi</h6>
+                            <small class="text-muted text-xs">Misi Aktif</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card p-3 mb-4 border-start border-4 border-purple">
+                    <h6 class="small fw-bold text-muted mb-2"><i class="bi bi-chat-quote text-purple"></i> Motivasi Hari Ini</h6>
+                    <div id="quoteContainer" class="fst-italic text-sm">
+                        <div class="spinner-border spinner-border-sm text-secondary"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PAGE: JADWAL -->
+            <section id="page-jadwal" class="spa-page">
+                <div class="mb-3">
+                    <input type="text" id="searchJadwal" class="form-control bg-dark text-white border-secondary mb-3 rounded-pill px-3" placeholder="🔍 Cari matkul atau dosen...">
+                    <div class="day-filters" id="dayFilters">
+                        <div class="day-pill active" data-day="Semua">Semua</div>
+                        <div class="day-pill" data-day="Senin">Senin</div>
+                        <div class="day-pill" data-day="Selasa">Selasa</div>
+                        <div class="day-pill" data-day="Rabu">Rabu</div>
+                        <div class="day-pill" data-day="Kamis">Kamis</div>
+                        <div class="day-pill" data-day="Jumat">Jumat</div>
+                    </div>
+                </div>
+
+                <div id="loadingJadwal">
+                    <div class="skeleton w-100 mb-3" style="height: 100px;"></div>
+                    <div class="skeleton w-100 mb-3" style="height: 100px;"></div>
+                </div>
+
+                <div id="scheduleContainer" class="d-flex flex-column gap-3 d-none"></div>
+            </section>
+
+            <!-- PAGE: TUGAS / MISI -->
+            <section id="page-tugas" class="spa-page">
+                <div class="glass-card p-3 mb-4">
+                    <h6 class="fw-bold mb-2"><i class="bi bi-plus-circle text-info"></i> Tambah Misi (LocalStorage)</h6>
+                    <input type="text" id="taskInput" class="form-control bg-dark text-white border-secondary mb-2" placeholder="Nama tugas...">
+                    <div class="row g-2">
+                        <div class="col-7"><input type="date" id="taskDeadline" class="form-control bg-dark text-white border-secondary"></div>
+                        <div class="col-5"><button id="btnSimpanTugas" class="btn btn-primary w-100"><i class="bi bi-save"></i> Simpan</button></div>
+                    </div>
+                </div>
+                
+                <h6 class="fw-semibold mb-3 d-flex justify-content-between">
+                    <span>Misi Tersimpan</span>
+                    <i class="bi bi-rocket text-warning"></i>
+                </h6>
+                <div id="taskContainer" class="d-flex flex-column gap-2"></div>
+            </section>
+
+            <!-- PAGE: NOTIFIKASI -->
+            <section id="page-notif" class="spa-page">
+                <div class="d-flex flex-column gap-3" id="notifContainer">
+                    <div class="glass-card p-3 d-flex gap-3 align-items-center border-start border-4 border-success">
+                        <i class="bi bi-check-circle-fill text-success fs-3"></i>
+                        <div>
+                            <h6 class="fw-bold mb-1">Login Berhasil</h6>
+                            <p class="text-muted small mb-0 text-xs">Selamat datang di Smart Campus App.</p>
+                            <small class="text-info text-xxs">Baru saja</small>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PAGE: PROFIL (KAMERA & GEO) -->
+            <section id="page-profil" class="spa-page">
+                <div class="glass-card p-4 text-center mb-4">
+                    <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80" class="rounded-circle border border-primary border-3 shadow mb-3" style="width:100px; height:100px; object-fit:cover;">
+                    <h4 class="fw-bold mb-1" id="profileName">Mahasiswa</h4>
+                    <p class="text-muted small mb-2">Portfolio Integrasi Level 10</p>
+                    <a href="https://github.com" target="_blank" class="btn btn-sm btn-dark border border-secondary"><i class="bi bi-github"></i> Repository</a>
+                </div>
+
+                <h6 class="fw-bold mb-3"><i class="bi bi-cpu text-info"></i> Smart Hardware Features</h6>
+                
+                <div class="d-flex flex-column gap-3 mb-4">
+                    <!-- Camera API -->
+                    <div class="glass-card p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div><h6 class="fw-bold mb-0">Pemindai QR Absensi</h6><small class="text-muted text-xs">Camera API</small></div>
+                            <button id="btnKamera" class="btn btn-sm btn-outline-info"><i class="bi bi-camera"></i> Buka</button>
+                        </div>
+                        <video id="cameraPreview" autoplay playsinline class="d-none w-100 rounded border border-info mb-2"></video>
+                        <div id="qrStatus" class="d-none text-center text-success small fw-bold"><i class="bi bi-qr-code-scan"></i> Memindai...</div>
+                    </div>
+
+                    <!-- Geolocation API -->
+                    <div class="glass-card p-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div><h6 class="fw-bold mb-0">Lokasi Anda</h6><small class="text-muted text-xs" id="geoText">Belum dilacak</small></div>
+                            <button id="btnGeo" class="btn btn-sm btn-outline-warning"><i class="bi bi-geo-alt"></i> Lacak</button>
+                        </div>
+                    </div>
+
+                    <!-- GitHub API -->
+                    <div class="glass-card p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-github"></i> Fetch Profil GitHub</h6>
+                            <button id="btnGithub" class="btn btn-sm btn-light text-dark"><i class="bi bi-arrow-repeat"></i> Sync</button>
+                        </div>
+                        <div id="githubData" class="text-xs text-muted">Klik Sync untuk menarik data dari API GitHub.</div>
+                    </div>
+                </div>
+                
+                <button id="btnLogout" class="btn btn-danger w-100 fw-bold mb-3"><i class="bi bi-box-arrow-right"></i> Keluar Aplikasi</button>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <div class="nav-item active" data-target="page-home" data-title="Dashboard"><i class="bi bi-grid-1x2"></i><span>Home</span></div>
+            <div class="nav-item" data-target="page-jadwal" data-title="Jadwal Kuliah"><i class="bi bi-calendar-event"></i><span>Jadwal</span></div>
+            <div class="nav-item" data-target="page-tugas" data-title="Misi Akademik"><i class="bi bi-rocket"></i><span>Misi</span></div>
+            <div class="nav-item" data-target="page-notif" data-title="Notifikasi"><i class="bi bi-bell"></i><span>Notif</span></div>
+            <div class="nav-item" data-target="page-profil" data-title="Smart Profil"><i class="bi bi-person-badge"></i><span>Profil</span></div>
+        </nav>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        $(document).ready(function() {
+            // Register Service Worker for PWA (Level 9)
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js').then(() => console.log("Service Worker Registered"));
+            }
+
+            // System Toast Helper
+            const sysToast = new bootstrap.Toast(document.getElementById('systemToast'), { delay: 3000 });
+            function showToast(msg, color = 'bg-primary') {
+                $('#systemToast').removeClass('bg-primary bg-success bg-danger bg-warning bg-info').addClass(color);
+                $('#toastMsg').text(msg);
+                sysToast.show();
+            }
+
+            // 1. Splash Screen & Login (Level 3)
+            setTimeout(() => { $('#splashScreen').fadeOut(); }, 1200);
+
+            $('#authForm').on('submit', function(e) {
+                e.preventDefault();
+                const email = $('#loginEmail').val();
+                const role = $('#loginRole').val();
+                const name = email.split('@')[0];
+                
+                $('#welcomeName').text(name.charAt(0).toUpperCase() + name.slice(1));
+                $('#profileName').text(name);
+                $('#userIdentifier').html(`<i class="bi bi-person-badge"></i> ${role}`);
+                
+                $('#loginPage').fadeOut(function() {
+                    $('#appShell').removeClass('d-none');
+                    showToast("Otentikasi Berhasil!", "bg-success");
+                    loadApiData();
+                    loadTasks();
+                });
+            });
+
+            // 2. SPA Navigation System (Level 4)
+            $('.nav-item').on('click', function() {
+                $('.nav-item').removeClass('active');
+                $(this).addClass('active');
+                
+                // Swap icon fill
+                $('.nav-item i').each(function() { $(this).attr('class', $(this).attr('class').replace('-fill', '')); });
+                let icon = $(this).find('i');
+                icon.attr('class', icon.attr('class') + '-fill');
+
+                const target = $(this).data('target');
+                $('#headerTitle').text($(this).data('title'));
+                $('.spa-page').removeClass('active');
+                $('#' + target).addClass('active');
+                window.scrollTo(0, 0);
+            });
+
+            // 3. API Jadwal - Menghubungkan ke localhost/UAS_MOBILE/data/schedule.json (Level 5)
+            let jadwalData = [];
+            function loadApiData() {
+                // Fetch Jadwal
+                $.ajax({
+                    url: 'http://localhost/UAS_MOBILE/data/schedule.json',
+                    method: 'GET',
+                    dataType: 'json',
+                    timeout: 3000,
+                    success: function(data) {
+                        jadwalData = data;
+                        renderJadwal(data, 'Semua');
+                    },
+                    error: function() {
+                        // Fallback jika localhost error / CORS
+                        jadwalData = [
+                            { matkul: "Web Mobile", hari: "Senin", jam: "08:00", dosen: "Iin, M.Kom", ruangan: "Lab 3", color: "primary" },
+                            { matkul: "Sistem Informasi", hari: "Selasa", jam: "10:30", dosen: "Ricky, M.Kom", ruangan: "Teori 4B", color: "warning" },
+                            { matkul: "UI/UX Design", hari: "Rabu", jam: "13:00", dosen: "Siti, M.Ds", ruangan: "Studio", color: "purple" }
+                        ];
+                        renderJadwal(jadwalData, 'Semua');
+                        showToast("Localhost offline. Memakai Dummy Jadwal.", "bg-warning text-dark");
+                    }
+                });
+
+                // Fetch Quotes (Level 7)
+                fetch('https://dummyjson.com/quotes/random')
+                    .then(r => r.json())
+                    .then(data => $('#quoteContainer').html(`"${data.quote}"<br><b class="text-info">- ${data.author}</b>`))
+                    .catch(() => $('#quoteContainer').html('Kegagalan adalah awal keberhasilan.'));
+            }
+
+            function renderJadwal(data, filterHari) {
+                $('#loadingJadwal').addClass('d-none');
+                $('#scheduleContainer').removeClass('d-none').empty();
+                
+                let filtered = data;
+                if(filterHari !== 'Semua') filtered = data.filter(d => d.hari === filterHari);
+                
+                const search = $('#searchJadwal').val().toLowerCase();
+                if(search) filtered = filtered.filter(d => d.matkul.toLowerCase().includes(search) || d.dosen.toLowerCase().includes(search));
+
+                if(filtered.length === 0) {
+                    $('#scheduleContainer').html('<div class="text-center text-muted my-4"><i class="bi bi-calendar-x fs-1"></i><br>Tidak ada jadwal.</div>');
+                    return;
+                }
+
+                filtered.forEach(item => {
+                    $('#scheduleContainer').append(`
+                        <div class="glass-card p-3 border-start border-4 border-${item.color || 'info'}">
+                            <div class="d-flex justify-content-between">
+                                <h6 class="fw-bold mb-1">${item.matkul}</h6>
+                                <span class="badge bg-${item.color || 'info'} bg-opacity-25 text-${item.color || 'info'} border border-${item.color || 'info'}">${item.hari}</span>
+                            </div>
+                            <small class="text-muted"><i class="bi bi-clock"></i> ${item.jam} &nbsp; <i class="bi bi-geo-alt"></i> ${item.ruangan}</small><br>
+                            <small class="text-light"><i class="bi bi-person-video3"></i> ${item.dosen}</small>
+                        </div>
+                    `);
+                });
+            }
+
+            $('.day-pill').click(function() {
+                $('.day-pill').removeClass('active'); $(this).addClass('active');
+                renderJadwal(jadwalData, $(this).data('day'));
+            });
+            $('#searchJadwal').keyup(() => renderJadwal(jadwalData, $('.day-pill.active').data('day')));
+
+            // 4. Misi / LocalStorage (Level 6)
+            function loadTasks() {
+                let tasks = JSON.parse(localStorage.getItem('smartTasks')) || [];
+                $('#homeTaskCount').text(tasks.filter(t=>!t.done).length + ' Misi');
+                $('#taskContainer').empty();
+                
+                if(tasks.length === 0) $('#taskContainer').html('<small class="text-muted">Belum ada misi ditambahkan.</small>');
+
+                tasks.forEach((task, idx) => {
+                    const icon = task.done ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted';
+                    const style = task.done ? 'text-decoration: line-through; opacity: 0.6;' : '';
+                    $('#taskContainer').append(`
+                        <div class="glass-card p-3 d-flex justify-content-between align-items-center" style="${style}">
+                            <div class="d-flex gap-3 align-items-center w-100">
+                                <i class="bi ${icon} fs-4 btn-check-task cursor-pointer" data-id="${idx}"></i>
+                                <div>
+                                    <h6 class="mb-0 text-sm fw-bold">${task.name}</h6>
+                                    <small class="text-warning text-xxs">${task.deadline}</small>
+                                </div>
+                            </div>
+                            <button class="btn btn-sm text-danger btn-del-task" data-id="${idx}"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `);
+                });
+            }
+
+            $('#btnSimpanTugas').click(() => {
+                const name = $('#taskInput').val();
+                if(!name) return showToast("Nama misi kosong!", "bg-danger");
+                let tasks = JSON.parse(localStorage.getItem('smartTasks')) || [];
+                tasks.push({ name: name, deadline: $('#taskDeadline').val() || 'No Deadline', done: false });
+                localStorage.setItem('smartTasks', JSON.stringify(tasks));
+                $('#taskInput, #taskDeadline').val('');
+                loadTasks(); showToast("Misi disimpan di LocalStorage.", "bg-success");
+            });
+
+            $(document).on('click', '.btn-check-task', function() {
+                let tasks = JSON.parse(localStorage.getItem('smartTasks'));
+                tasks[$(this).data('id')].done = !tasks[$(this).data('id')].done;
+                localStorage.setItem('smartTasks', JSON.stringify(tasks)); loadTasks();
+            });
+
+            $(document).on('click', '.btn-del-task', function() {
+                let tasks = JSON.parse(localStorage.getItem('smartTasks'));
+                tasks.splice($(this).data('id'), 1);
+                localStorage.setItem('smartTasks', JSON.stringify(tasks)); loadTasks();
+            });
+
+            // 5. Smart Hardware & API (Level 10)
+            
+            // Kamera (QR Scanner Simulation)
+            let streamObj = null;
+            $('#btnKamera').click(function() {
+                const vid = document.getElementById('cameraPreview');
+                if($(vid).hasClass('d-none')) {
+                    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                        .then(stream => {
+                            streamObj = stream; vid.srcObject = stream;
+                            $(vid).removeClass('d-none'); $('#qrStatus').removeClass('d-none');
+                            $(this).html('<i class="bi bi-x-lg"></i> Tutup').removeClass('btn-outline-info').addClass('btn-danger');
+                        }).catch(() => showToast("Kamera tidak diizinkan/tidak didukung.", "bg-danger"));
+                } else {
+                    if(streamObj) streamObj.getTracks().forEach(t => t.stop());
+                    $(vid).addClass('d-none'); $('#qrStatus').addClass('d-none');
+                    $(this).html('<i class="bi bi-camera"></i> Buka').removeClass('btn-danger').addClass('btn-outline-info');
+                }
+            });
+
+            // Geolocation
+            $('#btnGeo').click(function() {
+                $('#geoText').text("Melacak satelit...");
+                navigator.geolocation.getCurrentPosition(
+                    pos => {
+                        $('#geoText').html(`<b class="text-success">${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}</b>`);
+                        showToast("Lokasi berhasil dilacak.", "bg-success");
+                    },
+                    err => { $('#geoText').text("Akses lokasi ditolak."); showToast("Gagal mendapat lokasi.", "bg-danger"); }
+                );
+            });
+
+            // GitHub Fetch
+            $('#btnGithub').click(function() {
+                $('#githubData').html('<span class="spinner-border spinner-border-sm"></span> Fetching...');
+                fetch('https://api.github.com/users/octocat') // Ganti octocat dengan username Anda
+                    .then(r => r.json())
+                    .then(data => {
+                        $('#githubData').html(`
+                            <div class="d-flex gap-3 align-items-center bg-dark p-2 rounded mt-2 border border-secondary">
+                                <img src="${data.avatar_url}" width="40" class="rounded-circle">
+                                <div><h6 class="mb-0 text-white fw-bold">${data.name || data.login}</h6>
+                                <small class="text-info">${data.public_repos} Repositories</small></div>
+                            </div>
+                        `);
+                    }).catch(() => $('#githubData').html('<span class="text-danger">Gagal fetch API.</span>'));
+            });
+
+            // Logout
+            $('#btnLogout').click(() => location.reload());
+        });
+    </script>
+</body>
+</html>
